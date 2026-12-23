@@ -12,11 +12,11 @@
 
 网关（Bridge）把客户端会话绑定到一条远端有状态线程上，绑定靠哈希链做身份判定：
 
-- 每轮请求进来，网关按消息序列算链式哈希（前缀链 + 非 system 会话链），链尾等于记录里的 `ConvHash` 就认定「还是那条线程」，只把增量提交上去 [C `internal/proxy/agent_thread_store.go:568-593`（`agentChain` / `agentChains`）]
+- 每轮请求进来，网关按消息序列算链式哈希（前缀链 + 非 system 会话链），链尾等于记录里已存的会话链尾哈希就认定「还是那条线程」，只把增量提交上去
 
 - 会话哈希**故意**只取「用户文本 + tool 角色消息内容」，不哈希助手正文与工具调用参数 [C 同文件会话摘要函数，`:470` 起；终版如何补齐该维度见答案]
 
-- 客户端侧存在一种**合法**的历史改动：原生 microcompaction 会把较早的 `tool_result` 正文原地替换成固定标记 `[Old tool result content cleared]` [C `internal/proxy/agent_thread_store.go:500`]
+- 客户端侧存在一种**合法**的历史改动：原生 microcompaction 会把较早的 `tool_result` 正文原地替换成一个固定标记串（具体串与落点见答案）
 
 - 客户端还会做另一类合法改动：`/compact` 之后把整段历史换成「摘要 + 保留尾」（re-base）
 
