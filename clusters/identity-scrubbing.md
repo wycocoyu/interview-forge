@@ -258,6 +258,13 @@ Notion Code Bridge 是一层多协议 LLM 反代：客户端（Codex CLI / Codex
   可能是清洗器替换出来的，而非上游真实归因。日志里 `text_len` 与 `shape` 仍可核对，
   但**替换前后语义等价性无确定性判据**（`wordScrubbedReplyIsVacant` 只判长度，不判含义）。
 
+- **引用外部标识必须回读原文**（本轮自己踩到两次）：归簇笔记一度把 Issue #595 的两条否决理由
+  标成「§4b.1 / §4b.2」，而正文小节标题实为 §4 下的「必要性与不改判据门禁 → (b) Do-Not-Change」，
+  `### Decision Log` 是另一节；同类坑还有「commit message 括号里的编号多为 Issue 而非 merge PR」与
+  「`git log --ancestry-path` 反查 PR 对 squash 合入失效」。
+  可迁移的那一条：**每个外部编号在落笔前都要取原文回读**
+  （`gh issue view --json body` 取小节标题、`gh api commits/<sha>/pulls` 取承载 PR）。
+
 **可迁移性标注**
 
 | 结论 | 换系统是否成立 | 成立到什么程度 |
