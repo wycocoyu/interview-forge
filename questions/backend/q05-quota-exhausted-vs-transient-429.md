@@ -33,7 +33,7 @@
 
 - 同期另一路数据：5 个订阅号并发查额，结果 `1 ok, 4 errors`，错误是 `context deadline exceeded` [E]
 
-- 网关给客户端的出站码是 `402 billing_error` 且 `x-should-retry: false`，客户端直接停机不重试 [C] `internal/proxy/upstream_errors.go:36`
+- 网关给客户端的出站码是 `402 billing_error` 且 `x-should-retry: false`，客户端直接停机不重试 [C]（HEAD 工作树可回读，具体映射落点见答案）
 
 - 另一个渠道现象相反：额度确实已 100% 用满（7d 窗口 `limit_reached=true`），但一次凭证刷新后，网关在 22:44~22:49 仍把并发继续派进去，首请求耗时 510034ms、285623ms、261280ms，最后才被动吃 429 [E]
 
