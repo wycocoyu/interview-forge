@@ -101,7 +101,7 @@ Notion 在滚动窗口零消耗时不下发 `resetsInSeconds`（倒计时只在�
 - 账本原语 provider 无关化：`Canonical*Model` / `*ModelCreditRate` / `Estimate*Credits` / `GroupKiroCallStepsIntoRequestsWithWindow` / `NormalizeKiroRequestAuditEntry`（`read` `kiro_quota.go:110-253`、`:428`）先为 Kiro 建，Zed 复用同一套结构与审计表，只加 `zed/` 前缀解析与 USD 费率（Sonnet 1.0x / Haiku 0.3x / Opus 1.7x，`read` `kiro_quota.go:137`）。
 - 无权威余额接口的号池改为纯扣减制：Zed `/client/users/me` 只返回 `plan` 与 `ended_at`，`usage.model_requests.used` 恒 `0`，耗尽时才 `402`，于是按 $10.00/月总额逐笔按费率扣（`gh` Issue #572 实测响应 + `read` `scripts/sync-kiro-quota.py:922` 的 `allocated = 10.0 / 5.0`）。
 - 号池运维口径入仓：周期性耗尽严禁手动 `status=2` 下架，靠 `SyncCodexChannelQuotaCooldown`（启动 + 每 2 分钟巡检）与 `ClearChannelQuotaCooldown` 到点自动复权（`read` `AGENTS.md:55`、`docs/pitfalls/05-launcher-and-operations.md:63`）。
-- 代价：`account.go` 内 `IsKiro` / `IsZed` 判定各 13 处（`test` `grep -c` 于 HEAD），账本结构复用但准入分支仍靠 `||` 手工加。
+- 代价：`internal/proxy/account.go` 里 `acc.IsKiro()` 与 `acc.IsZed()` 各 7 行（合计 14 次出现）；`internal/proxy/*.go` 内两个符号非测试命中 24 行、含测试 29 行（`test` 于 HEAD 跑 `grep -n` 行计数，口径已写明：先前写的「各 13」是 `grep -c 'IsKiro\|ProviderKiro'` 的行数，把常量引用一并算进去了）。账本结构复用但准入分支仍靠 `||` 手工加。
 
 ---
 
@@ -198,7 +198,7 @@ git log -E --grep="$KW" -i --pretty=%ad --date=short | sort | sed -n '1p;$p'
 
 - 权威接口依赖：整套「查证后才复权」的前提是上游肯给窗口。Zed 只给 `plan` 与 `ended_at`，`usage.model_requests` 恒 `0`，耗尽时才 `402`（`gh` Issue #572 实测响应），此时只剩自建扣减账本一条路。
 - 校准带是经验常数：`rawWindowSum ∈ [0.5, 1.5] × measuredUsed` 才缩放（`read` `kiro_quota.go:521`）。上游一次性批量扣减或补记即落带外，账本静默退化为「只记估算值」，面板不告警。
-- 口径尚未收口：Python 侧 `sync-kiro-quota.py:318`、`:437` 把 `cache_write_tokens` 计入 `total_tokens`，Go 侧 `kiro_quota.go:345`、`:381`、`:481` 未计，`:805` 又把它折进 input 计价（`read` 于 HEAD）。同一账本两套合计口径，差异比例未实测。
+- 口径尚未收口：Python 侧 `sync-kiro-quota.py:318`、`:437` 把 `cache_write_tokens` 计入 `total_tokens`，Go 侧 `kiro_quota.go:345`、`:381`、`:481` 未计；而计价换算在脚本侧 `sync-kiro-quota.py:805` 又把 `cache_write` 加进 `inp`（`read` 于 HEAD；`kiro_quota.go` 全文 659 行，无 `:805`）。同一账本两套合计口径，差异比例未实测。
 - 阈值不可移植：20s 冷却、250ms 分块间隔、1500ms 退避、wham 并发上限 2、Perplexity Pro `200/周` 基线（`git` `860a7f8` Refs #304）均为该上游实测值。
 - 测试与真实周期耦合：`f389b2c`（PR #682）只替换过期时间戳，根因是窗口断言写死绝对时间，下一个计费周期还会再腐。
 - 无跨进程一致性：`liveQuotaPersist` 是进程内 map，Bridge 与 NewAPI 网关各持一份冷却（内存 `CooldownReasonQuotaLimit`，`read` `docs/pitfalls/05-launcher-and-operations.md:64`），两侧无对账，容器重启即清空（`gh` Issue #552 记录了 22:44:20 重启后清空的现象）。

@@ -27,15 +27,15 @@
 
 - 账号快照只有 `{allocated: 1000.0, used: 112.14, remaining: 887.86, reset_at: ...}`，面板展示的是「总减总」[E]
 
-- 首版请求级明细表上线当天，`request_id` 列全部是本地 SHA-1 合成值。上游真实列名是 `time` / `served_model` / `cache_read_tokens` / `agent` / `request_id`，本地按 `timestamp` / `model` / `cached_tokens` / `client` 取，取不到才回退合成 [B] `git show c9229d1`
+- 首版请求级明细表上线当天，`request_id` 列全部是本地 SHA-1 合成值。上游导出里的真实列名是 `time` / `served_model` / `cache_read_tokens` / `agent` / `request_id`，本地按 `timestamp` / `model` / `cached_tokens` / `client` 取，取不到才回退合成 [E]（哪一笔提交修的，见答案）
 
-- 月度重置之后，上一个计费周期的历史调用被强行按新的 `allocated` 起算，余额出现负数被截断为 0 [B] `git show ee8240b`
+- 月度重置之后，上一个计费周期的历史调用被强行按新的 `allocated` 起算，余额出现负数被截断为 0 [E]（修复落点见答案）
 
 - 一次真实校准样本：底层各步估算合计 `0.41`，上游实测已用 `0.50` [D] `TestGroupKiroCallStepsIntoRequestsAndProjectCredits` 断言，当轮 PASS
 
-- 同一张审计表的合计口径在两侧不一致：同步脚本把 `cache_write_tokens` 计入 `total_tokens`，网关投影没有计，计价时又把它折进 input 权重 [C] 脚本侧 `scripts/sync-kiro-quota.py:318`、`:437`、`:805`，Go 侧 `internal/proxy/kiro_quota.go:345`、`:381`、`:481`
+- 同一张审计表的合计口径在两条实现路径上不一致：脚本侧把 `cache_write_tokens` 计入 `total_tokens`，网关内存投影没有计，而计价换算又把它归进输入权重 [E]（两侧具体文件与行号见答案）
 
-- 额度状态文件出现过丢更新：定时窗口复查「先判过期、再触发刷新、随后立即写盘」，而刷新还在网络里，旧态被写回磁盘 [B] `git show 6fb9547` 与同一天的返工 `git show e49b9bc`（两笔均为作者时区 +0800，换算 UTC 仍同日）
+- 额度状态文件出现过丢更新：定时窗口复查「先判过期、再触发刷新、随后立即写盘」，而刷新还在网络里，旧态被写回磁盘；同一天还出现过一次「延迟落盘被缓存快路径丢弃」的二次返工 [E]（两笔提交与收口函数见答案）
 
 ## 第一问（先猜根因）
 
