@@ -38,6 +38,19 @@
 
 ---
 
+## 取舍结论（对应题干方案表）
+
+| 方案 | 结论 | 依据 |
+| :--- | :--- | :--- |
+| A 以「本轮无工具」认定辅助请求 | 不选 | 会把用户改过的会话静默并到一次性线程（Issue #11 审查第 1 轮 P1，`[E]`） |
+| B 命中已知文案先剔除 | 部分采用 | 必须剥离，但不能改动原始哈希链。纯文案匹配会随客户端小版本腐化（`[E]`） |
+| C 每类可续接轮都留锚点 | 选 | 消除工具轮永久卡死，且不放宽任何篡改判据（`agent_edit.go:95-99`） |
+| D 放宽续接判据 | 不选 | 会让真实历史篡改一并过关，被否决记录见簇笔记 3.9 |
+
+合成尾的两条文案常量在 `agent_edit.go:16-17`，剥离函数 `:43-77`，四处调用点 `agent_thread.go:1005,1022,1076` 与 `agent_binding.go:296`（均 `[C]`）。
+
+---
+
 ## 三档判定
 
 ### 初级
@@ -125,7 +138,23 @@ go test ./internal/proxy -run "TestAgentInterrupted|TestAgentEdit|TestAgentThrea
 go test -race ./internal/proxy -run "TestAgentInterrupted|TestAgentEdit|TestAgentTitle|TestHedgedPoll" -count=1
 ```
 
-输出 `ok notion-manager/internal/proxy 4.852s` 与 `ok ... 4.354s`，过滤器匹配 57 个测试。
+输出 `ok notion-manager/internal/proxy 4.852s` 与 `ok ... 4.354s`（`-race`），过滤器匹配 57 个测试。7 条具名用例单跑 `-v` → 7 PASS / 0 FAIL，`ok ... 1.474s`，均 exit 0。
+
+---
+
+## 扣分点
+
+- 把客户端上送的历史当可信输入来做续接判定
+
+- 用 `tools=0` 这类结构假设代替证据识别辅助请求（历史上曾因此静默并会话）
+
+- 用放宽校验来消除报错，不说明放宽后哪些真实篡改会被放过
+
+- 只剥合成尾巴，却不保证原始哈希链不被改动
+
+- 混淆「接管」与「编辑」，把两者写成同一个分支
+
+- 只做当日文案匹配，给不出文案腐化时的可观测信号
 
 ---
 
@@ -135,4 +164,4 @@ go test -race ./internal/proxy -run "TestAgentInterrupted|TestAgentEdit|TestAgen
 
 不成立：两条合成短句的字面文案、`stop_reason=interrupted` 字段名、`tools=0` 这类结构假设的具体形态，都属于该客户端版本的实现细节。
 
-规模参考（`[B]`）：本簇 17 个提交、59 个文件、+7,152 / −573，首修 2026-10-12 到终修 2026-10-19 跨 7 天（author 时区与 UTC 归一一致）。
+规模参考（`[B]`）：本簇 17 个提交、59 个文件、+7,152 / −573，首修 2026-10-12 到终修 2026-10-19 跨 7 个日历天（首末两笔两种归日相同，精确为时间戳差 158 小时，中间 5 笔按 UTC 会跨日）。

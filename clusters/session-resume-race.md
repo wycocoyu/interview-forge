@@ -12,7 +12,7 @@
 >
 > 数据口径标签：`[A]` `git log` 检索，`[B]` `git show` 逐提交核对，`[C]` 读源码文件与行号，`[D]` 本轮实跑命令，`[E]` 仅 Issue / 复盘文档记录且本轮未复测。
 >
-> 时间与行号口径（按主控 #15 / #17 补）：该仓提交时区混用 `-0700` 与 `-0400`，本文日期取 author date 并按提交自身时区归日。逐条用 `TZ=UTC git show -s --date=short` 复核后，17 个提交的归日与跨度均不变（UTC 下仍为 3 / 7 / 1 / 1 / 1 / 2 / 2 七天分布）。
+> 时间与行号口径（按主控 #15 / #17 补）：该仓提交时区混用 `-0700` 与 `-0400`，本文日期取 author date 并按提交自身时区归日。按 epoch 折算到 UTC 后，17 笔里有 5 笔跨日（`58badac` `1f77b31` `f053327` `f17e280` `d97ad3f`），UTC 归日分布是 1 / 6 / 4 / 1 / 1 / 2 / 2。`git show --date=short` 不吃 `TZ` 环境变量，归 UTC 必须取 `%at` epoch 再折算。
 >
 > 行号一律以 HEAD `678e919` 工作树为准，标 `[E]` 的 Issue 原文行号属提交态。
 
@@ -244,7 +244,7 @@ go test ./internal/proxy -list "TestAgentInterrupted|TestAgentEdit|TestAgentThre
 
 - 匹配测试数：57
 
-- 6 个具名回归 `-v` 逐条 `--- PASS`，最短 0.00 s，最长 0.26 s
+- 7 个具名回归 `-v` 逐条 `--- PASS`，最短 0.00 s，最长 0.26 s，整批 `ok notion-manager/internal/proxy 1.474s`（与 §5.1 列的 7 条用例一致）
 
 仓库文档口径的验证入口在 `AGENT_THREAD.md:57`：`go test ./internal/proxy -run TestAgent -count=1`。
 
@@ -297,7 +297,7 @@ go test ./internal/proxy -list "TestAgentInterrupted|TestAgentEdit|TestAgentThre
 
 ---
 
-## 时间线（17 个提交，日期为 author date，UTC 归一后逐条一致）
+## 时间线（17 个提交，日期按提交自身偏移归日，5 笔按 UTC 会跨日）
 
 | 日期 | 短SHA | PR/Issue | 这次修了什么 | 为什么还漏 |
 | :--- | :--- | :--- | :--- | :--- |
@@ -332,7 +332,7 @@ go test ./internal/proxy -list "TestAgentInterrupted|TestAgentEdit|TestAgentThre
 | 文档文件 | 4 | `grep '\.md$'` |
 | 新增行 | 7,152 | 17 个提交 `--numstat` 求和 |
 | 删除行 | 573 | 同上 |
-| 首修到终修跨度 | 7 天 | 2026-10-12 → 2026-10-19，author 时区与 UTC 归一结果逐条一致 |
+| 首修到终修跨度 | 7 个日历天 / 158 小时 | 2026-10-12 → 2026-10-19，author 与 UTC 两种归日首末日均相同，但中间 5 笔按 UTC 跨日 |
 | 关联 Issue | 13 | #3 #11 #17 #25 #29 #33 #59 #61 #94 #116 #132 #174 #264 |
 | 关联 PR | 15 | #7 #12 #25 #29 #33 #49 #65 #66 #95 #118 #134 #178 #184 #268 #271 |
 | 全仓 `diverged` 命中提交 | 6 | `git log --grep="diverged" -i --oneline \| wc -l` |
@@ -356,7 +356,8 @@ go test ./internal/proxy -list "TestAgentInterrupted|TestAgentEdit|TestAgentThre
 | `170000` / `120000` 字节预算 | `[C]` | `internal/proxy/agent_size.go:25-26` |
 | state 文件 `.tmp`+`Rename`+`0o600` | `[C]` | `internal/proxy/agent_thread_store.go:1060-1064` |
 | `unacceptedHelperSuperseded` 全仓零命中 | `[C]` | `grep -rn ... --include='*.go' internal/` 无输出 |
-| 57 个测试 / `ok 4.852s` / `-race ok 4.354s` / 6 条具名 PASS | `[D]` | 本轮 `go test -list`、`go test -count=1`、`go test -race`、`-v` 实跑，exit 0 |
+| 57 个测试 / `ok 4.852s` / `-race ok 4.354s` / 7 条具名 PASS `ok 1.474s` | `[D]` | 本轮 `go test -list`、`go test -count=1`、`go test -race`、`-v` 实跑，exit 0 |
+| UTC 归日与 158 小时时间戳差 | `[B]` | `git show -s --pretty=%at` 取 epoch 后 `date -u -r` 折算，未用 `--date=short` |
 | 卡 70–180 s、3 次 180 s、10 次 409、连续 4 次 `too_large` | `[E]` | Issue #59 / #94 / #61 / #264 正文，本轮未复现 |
 | `creates=2, sends=0`、并发 20 次、锁等 60 s、28.4 s | `[E]` | Issue #11 / #61 / pitfalls 第 45 项记录 |
 | 977,986 tokens、2,477,477 B、`total_ms=44308`、`polls=17` | `[E]` | Issue #264 收尾评论的实测日志，本轮未重放 |
@@ -364,7 +365,9 @@ go test ./internal/proxy -list "TestAgentInterrupted|TestAgentEdit|TestAgentThre
 | 6 个 `diverged` / 9 个 `pending` 命中提交 | `[A]` | `git log --grep=<词> -i --oneline \| wc -l` |
 | 关联 Issue 13 个、PR 15 个 | `[A]`+`[D]` | 由本簇 SHA 列表逐个跑 `gh api repos/<org>/<repo>/commits/<sha>/pulls` 核实，与 merge commit 交叉比对 |
 
-一次归因纠正（`[D]` gh api 实跑）：
+- 时间与行号口径段已按核证反馈改写：原文写「TZ=UTC git show --date=short 后归日不变」属方法错（`--date=short` 不吃 TZ），改为 epoch 折算并披露 5 笔跨日与 UTC 分布 1/6/4/1/1/2/2
+- 具名回归 `-v` 实跑条数从 6 条补齐为 §5.1 列出的 7 条，7 PASS / exit 0 / `ok 1.474s`
+- PR 归因改用 `gh api commits/<sha>/pulls` 为权威口径（该仓 `--merges --ancestry-path | tail` 对 squash 合入会误判）
 
 - `f6ceb97` 原标 PR #268，实为 **PR #271**（merge `2a22ea1`，分支 `issue-264-compaction-item`）
 
