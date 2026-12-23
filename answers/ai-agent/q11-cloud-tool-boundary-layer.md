@@ -11,6 +11,17 @@
 
 三处分别由 `156cc3b`（PR #71 / Issue #69，2026-10-14，6 files +74/−4 [B]）、`1c10be6`（PR #158 / Issue #156，3 files +119/−7 [B]）、`c34c1a4`（PR #290 / Issue #289，8 files +213/−28 [B]）依次收口。
 
+## 取舍结论（对应题干方案表）
+
+| 方案 | 结论 | 依据 |
+| :--- | :--- | :--- |
+| A 只收紧措辞 | 不选为主力 | 判定权仍交模型：`350af36`（PR #156）把 `Local vs Cloud` 改成 `Local Only`（现 `internal/proxy/tools.go:558` [C]），多轮后仍翻案；头尾包装受 645 B 断言约束（`agent_thread_test.go:915` [C]），禁令写不下 |
+| B 删上游工具声明 | 不可行 | 桥接层只能占 `user` 角色，根提示词与工具清单由服务端注入（约 27k / 25 条，[E] 未复测） |
+| C 运行期逐轮检测 + 原地重答 | 选（主力） | 唯一拦在交付之前；代价是每轮最多多 2 次重问（`agent_thread.go:2076`、`:2148` [C]） |
+| D 入口默认关 | 选（与 C 叠加） | `config.go:94-97` 默认 false，未开启直接 `403` 且不建锁文件（`cloud_agent.go:502-524` [C]），治的是请求路径之外的常驻旁路 |
+| E 客户端裁剪工具面 | 必要但不充分 | `claude-notion.py:433` 只管本地可见工具，管不到远端已声明的原生工具 [C] |
+| F 整轮丢弃含受限调用的回合 | 被否决 | 会把误调后已自愈的有效回答一起丢掉，反向引出另一类漏放（见 Q12 与 `51eb596` → `c34c1a4` 那一刀） |
+
 ## 终版改法要点（[C] 读 HEAD 源码）
 
 - 入口默认关：`internal/proxy/config.go:94-97` 新增 `proxy.cloud_agent_enabled`（默认 false），`internal/proxy/cloud_agent.go:502-524` 惰性建实例，未开启直接 `403 cloud_agent_disabled` 且不创建状态锁文件，挂载点 `cmd/notion-manager/main.go:232`。
