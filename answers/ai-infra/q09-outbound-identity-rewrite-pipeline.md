@@ -56,6 +56,24 @@
 4. **历史与续接同步**：`word_continuation.go:270 / :281 / :666` 三处挂清洗，
    保证摘要与比对切片用洗后文本。
 
+## 参考方案与取舍（题干五选项的结论）
+
+| 方案 | 结论 | 依据 |
+| :--- | :--- | :--- |
+| A 只改请求侧 | **不够** | 上游自带叙事不受网关控制；且第 1 轮泄漏已落盘，第 2、3 轮 `continuation_hit=true` 会把脏历史再发上游，形成自我回灌 |
+| B 只改响应侧 | **不够** | 落盘历史没洗，续接摘要与历史比对切片仍带脏文本 |
+| C 请求侧 + 响应侧 + 会话态三处都改 | **选它** | 三处缺一即回灌；本簇真实收口即此形态（PR #602 专门补会话态段） |
+| D 洗成正向身份说明后返回 `end_turn` | **禁** | 把失败洗成成功，掩盖上游策略拒绍；本簇明确删了这条分支 |
+| E 加意图分类器 | **未采用** | 只做确定性签名匹配，误判不可回归 |
+
+## 防线落点（簇内实测）
+
+- **形状先于清洗**：`unfenceEnvelope`（`m365.go:981`）先脱围栏，**只在 `!json.Valid` 时**才动内容
+- **围栏粗闸**：`hasCodeFence`（`m365.go:2020`）；细粒度靠 `transformOutsideCodeFences`（`agent_thread.go:742`）
+- **判空兜底**：`wordScrubbedReplyIsVacant`（`m365.go:2002`），CJK 按 rune < 4 / 英文按词 < 3
+- **精确率与召回率双约束夹具**：`word_prompt_test.go:925-931`
+- **埋点不落正文**：`logUpstreamFailure`（`m365.go:2239`）只记 code / status / size / shape
+
 ## 追问 1 答案（围栏短路的失效场景与分段重写代价）
 
 **会漏的场景**：真实代码任务里「带围栏的解释 + 一句宿主自称」混排。
@@ -100,6 +118,16 @@
   而不是复用出站那个多分支重写函数。
   这正是 PR #602 新开 `sanitizeWordAssistantHistoryText` 而不是复用 `sanitizeWordAssistantText` 的原因 [C]。
 - **扣分回答**：说「两个都要，加开关」。没有判据，且开关本身会让续接缓存出现双份状态。
+
+## 当轮实跑证据
+
+命令与环境 [D]：
+
+- `go version go1.26.5 darwin/arm64`，素材仓 HEAD `678e919`（工作树未改动，`git status` 干净）
+- `go test ./internal/proxy -run "TestIssue595|TestIssue630|TestWordToolRecovery" -count=1 -v`
+  → **`exit 0`**，`ok notion-manager/internal/proxy 1.772s`，**41 个顶层 `--- PASS` / 0 FAIL**
+- 本簇回归用例构成：`TestIssue595*` 1 + `TestIssue630*` 29 + `TestWordToolRecovery*` 11 [C]
+- 历史成本对比（来自 Issue #595 埋点，[E] 未本会话复现）：全量重发 `135203` vs 增量轮 `9464 / 9190`，差 **14.7 倍**
 
 ## 三档判定
 
