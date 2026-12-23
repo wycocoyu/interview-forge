@@ -116,7 +116,7 @@ Notion Code Bridge 是一层多协议 LLM 反代：客户端（Codex CLI / Codex
 
 `33872a8` 把提示词从「文档助手」重写为 local coding assistant + `tool_result` 归属；
 `7689373` 把环境否认类拒答下沉到 `wordHostDenialMarkers` 并引入 `hasCodeFence` 短路（`m365.go:2020`）。
-此后 **2026-11-04 一天 11 个提交（04:15 → 15:19，其中 10:07 → 15:19 五小时内 10 个；按 author date 记录时区归日，该 11 个均记 `+0800`）**，
+此后 **2026-11-04 一天 11 个提交（04:15 → 15:19，其中 10:07:25 → 15:19:52 跨 5 小时 12 分内 10 个；按 author date 记录时区归日，该 11 个均记 `+0800`）**，
 每个只补一条改写变体：附件、本地路径、附加到当前会话、添加到当前对话、可访问来源、把正文贴给我……
 测试注释里明确编号到 `Issue #630 round 3` 至 `round 13`，提交 `2b73765` 标题即 `round-11`。
 
@@ -124,11 +124,11 @@ Notion Code Bridge 是一层多协议 LLM 反代：客户端（Codex CLI / Codex
 
 | 备选方案 | 否决理由（出处） |
 | :--- | :--- |
-| 直接改 `openai.go` 的 `normalizeCodexModelIdentityForModel` | 非 Word 路由与 `agentSystemHash` 跨模型切线哈希不变量依赖该层输出（Issue #595 §4b.1） |
-| 动 `wordConversationNote` / `wordToolNote` / `wordTextWhitespaceNote` 常量 | `wordBannedPromptPhrases` 24 条红线门禁必须 100% 原样通过（Issue #595 §4b.2，`word_prompt_test.go:138`） |
+| 直接改 `openai.go` 的 `normalizeCodexModelIdentityForModel` | 非 Word 路由与 `agentSystemHash` 跨模型切线哈希不变量依赖该层输出（Issue #595 §4「必要性与不改判据门禁」小节 (b)1） |
+| 动 `wordConversationNote` / `wordToolNote` / `wordTextWhitespaceNote` 常量 | `wordBannedPromptPhrases` 24 条红线门禁必须 100% 原样通过（Issue #595 §4「必要性与不改判据门禁」小节 (b)2，`word_prompt_test.go:138`） |
 | 推诿回复「清洗成身份说明后返回 `end_turn`」当成功 | `911b17f` 删除该分支——这是**清洗造假成功**，会掩盖上游策略拒绝（`docs/word-tool-recovery.md:71`） |
 | 加意图分类器或语义兜网 | 明确未引入，只做确定性签名匹配（`docs/word-tool-recovery.md:77`） |
-| 在 `wordOmniToolRecoveryNote` 里堆更多反向禁令 | 该常量已膨胀到 **3299 字节**（按 Go 字面量转义解码后计数，`\n` 记 1 字节；本行字面量 2724 字节 + 复用的 `wordClientFileExecutionNote` 575 字节），含 **21 处 `do not` + 4 处 `never`**（`word.go:1446`），与失败模式 ② 同源，属已付代价而非解法 |
+| 在 `wordOmniToolRecoveryNote` 里堆更多反向禁令 | 该常量已膨胀到 **3092 字节**（按 Go `strconv.Unquote` 转义解码后计，`\n` 记 1 字节；`word.go:1446` 字面量解码 2517 字节 + 拼接的 `word.go:1440` 575 字节），含 **21 处 `do not` + 4 处 `never`**，与失败模式 ② 同源，属已付代价而非解法 |
 
 ---
 
@@ -158,7 +158,9 @@ Notion Code Bridge 是一层多协议 LLM 反代：客户端（Codex CLI / Codex
 
 `sanitizeWordAssistantText`（`m365.go:2013`）第一道门是
 `hasCodeFence := strings.Contains(trimmed, "```") || strings.Contains(trimmed, "~~~")`（`m365.go:2020`），
-四个重写分支（`:2024 / :2033 / :2052 / :2079`）全部以 `!hasCodeFence` 为前提。
+前三条重写分支（`:2024 / :2033 / :2052`）以 `!hasCodeFence` 为前提。
+第四条是 `:2080` 的标记词链（`word` / `office` / `图片提取` / `尚未` / `无法确认` 等 15 个 `strings.Contains`），
+**不带 `!hasCodeFence`**，即使带围栏也会进，并在 `:2095` 调 `scrubWordHostPersonaLeaks`。
 段级细粒度保护交给 `transformOutsideCodeFences`（`agent_thread.go:742`，按行扫围栏标记，围栏内整段原样回写）。
 兜底两条：`wordScrubbedReplyIsVacant`（`m365.go:2002`，CJK 按 rune < 4、英文按词 < 3 判空，
 专门处理「删掉以 `README.md` 结尾的整句后只剩 `md.`」这类残渣）与
@@ -226,7 +228,7 @@ Notion Code Bridge 是一层多协议 LLM 反代：客户端（Codex CLI / Codex
 | Golden 断言 | `word_prompt_test.go` 夹具逐句比对 | 最强，但**只覆盖已见过的改写变体** |
 | 确定性脚本 | `providerBlocks` 形状门禁 + `unfenceEnvelope` 条件还原 | 强，与词表解耦 |
 | 可复用 CLI | `scripts/codex_word_profile.py --model-catalog --images` | 补 catalog 后 16 个工具声明才到位（`docs/word-tool-recovery.md:84`） |
-| 文字 Prompts | 3299 字节 `wordOmniToolRecoveryNote` | 最弱，且是失败模式 ②⑤ 的放大源 |
+| 文字 Prompts | 3092 字节 `wordOmniToolRecoveryNote` | 最弱，且是失败模式 ②⑤ 的放大源 |
 
 ---
 
@@ -235,18 +237,20 @@ Notion Code Bridge 是一层多协议 LLM 反代：客户端（Codex CLI / Codex
 **这套方案在什么条件下失效**
 
 - **词表是有限集，改写是无限集**：334 条 marker + 26 个正则对应的是 13 轮实测变体。
-  上游换一次措辞就漏一条；11-04 单日 11 个提交、5 小时 10 个（按 author date 记录时区归日），就是这条边界的成本曲线。
+  上游换一次措辞就漏一条；11-04 单日 11 个提交、5 小时 12 分内 10 个（按 author date 记录时区归日），就是这条边界的成本曲线。
   `round 12` 出现**主语调换**变体（`无法通过当前连接读取` → `当前连接无法直接读取`）后，
   才补出主语无关的行级正则——说明此前的词表是按「原句」而非「句式」匹配的。
 - **文档自己承认的漏洞**：`docs/word-tool-recovery.md:77` 明确写
   「上游若直接返回**不含拒绝签名**的身份说明或无依据答案，仍可能通过文本协议校验」。
   即签名命中制天然是白名单外全放，无依据但语气肯定的回答不在射程内。
-- **`hasCodeFence` 是粗闸**：整段回复只要出现 ``` 或 ~~~ 就跳过全部句子级重写。
-  真实代码任务里「一段带围栏的解释 + 一句宿主自称」混排时，后者漏网。
-  细粒度保护靠 `transformOutsideCodeFences`，但它只作用于 `scrubWordHostPersonaLeaks`，
+- **`hasCodeFence` 只闸住前三条整段重写**：出现 ``` 或 ~~~ 就跳过 `:2024 / :2033 / :2052` 三路。
+  但 `:2080` 那条标记词链**不受该闸约束**，带围栏仍会进入 `scrubWordHostPersonaLeaks`。
+  于是失效面是两个方向：纯推诿文本混进带围栏的回复时前三路不触发（漏洗），
+  而围栏内的代码内容只能靠 `transformOutsideCodeFences` 逐行保护（防误删）。
+  细粒度保护只作用于 `scrubWordHostPersonaLeaks`，
   不作用于 `sanitizeWordAssistantText` 里那四条整段重写分支。
 - **脱敏与续接缓存耦合**：历史清洗改了文本，也就改了 `wordHashJSON`
-  （`word_continuation.go:273`）的摘要输入。词表每加一条，历史摘要哈希随之漂移，
+  （`word_continuation.go:274`）的摘要输入。词表每加一条，历史摘要哈希随之漂移，
   可能整体打断 `continuation_hit=true`。这是本簇最隐蔽的回归面，
   也是 #602 必须新开 `sanitizeWordAssistantHistoryText` 而不是复用
   `sanitizeWordAssistantText` 的原因。
@@ -264,7 +268,7 @@ Notion Code Bridge 是一层多协议 LLM 反代：客户端（Codex CLI / Codex
 | 清洗器**禁止把失败改成成功**，宁可显式 502 | 成立 | 通用正确性底线，等同「不许吞异常」 |
 | 词表式签名匹配必然被改写击穿，防线只能落在确定性断言 + 埋点不记正文 | 成立 | 结构性结论，非实现细节 |
 | 清洗器是一条有序副作用链，必须为顺序写断言 | 成立 | 任何多步 string rewrite 管线都成立（PR #603 是纯粹的顺序 bug） |
-| 334 条 marker、26 个正则、24 条 ban 词、3299 字节恢复提示词的**具体内容** | **不成立** | 0 可迁移，纯 Word / OfficeAgent 业务耦合，只作规模证据引用 |
+| 334 条 marker、26 个正则、24 条 ban 词、3092 字节恢复提示词的**具体内容** | **不成立** | 0 可迁移，纯 Word / OfficeAgent 业务耦合，只作规模证据引用 |
 | 把 `<app-context>` / `<skills_instructions>` / `<oai-mem-citation>` 当已知标签剥离 | 不成立 | 客户端强绑定；换客户端即换标签集 |
 
 ---
@@ -290,7 +294,7 @@ Notion Code Bridge 是一层多协议 LLM 反代：客户端（Codex CLI / Codex
 | 2026-11-04 | `7689373` | #630 | 环境否认类拒答下沉 marker 表，引入 `hasCodeFence` 短路（+219 -62） | 覆盖整段 prose，未覆盖列表项与逐句变体 |
 | 2026-11-04 | `80b3a75` | #630 | 提示词锚点 + 多轮推诿恢复 | 仍是逐句补，未改匹配范式 |
 | 2026-11-04 | `2b2608a` | #630 | 附件与本地路径推诿清洗（+54 -7） | 只补当时那一句改写 |
-| 2026-11-04 | `2b73765` | #630 | round-11 变体收口，主语无关行级正则（+338 -8，其中 m365.go +246） | 词表式匹配对改写天然滞后一轮 |
+| 2026-11-04 | `2b73765` | #630 | round-11 变体收口，主语无关行级正则（+338 -8，其中 m365.go +239 -7） | 词表式匹配对改写天然滞后一轮 |
 | 2026-11-04 | `87f8cba` | #630 | 本地路径 + 会话附加两类漏口（+83 -7） | 同上 |
 | 2026-11-04 | `fcaf18a` | #630 | 「添加到当前对话」改写变体（+77 -10，3 文件） | 同上 |
 | 2026-11-04 | `00418cb` | #630 | 「附加到当前会话」漏口（+35 -7） | 同上 |
@@ -314,11 +318,11 @@ Notion Code Bridge 是一层多协议 LLM 反代：客户端（Codex CLI / Codex
 | 其中非 merge 修复提交 | **21**（#595 系 7 + #630 系 14） | `git log --no-merges --grep=...` |
 | 涉及 PR 数 | **8**（#597 #599 #600 #601 #602 #603 #605 #631） | `gh pr view <n> --json number,title,mergedAt` |
 | SHA → PR 映射交叉核对 | 21 个非 merge 提交 **全部命中**：7 个→ #597/#599/#600/#601/#602/#603/#605，14 个→ #631 | `gh api repos/<org>/<repo>/commits/<sha>/pulls` 逐 SHA 实跑，exit 0 |
-| 提交 author 偏移构成 | `+0800` 17 个 / `-0800` 4 个 | `git log --date=raw` |
+| 提交 author 偏移构成 | 全集合 25 笔 = **21 × `+0800` / 4 × `-0800`**；非 merge 21 笔 = **18 × `+0800` / 3 × `-0800`**（`f90c960` 属 merge） | `git log --date=raw` 逐笔统计 |
 | 涉及文件数（#595 ∪ #630） | **13** | `git log --name-only` 去重 |
 | 累计增删行 | **+3172 / -364** | `git log --grep=#595 --grep=#630 --numstat` |
 | 首修 → 终修跨度 | **3 天**（2026-11-02 → 2026-11-05，跨 4 个自然日） | 首 `eb530dc` / 末 `f90c960` |
-| 日期归日口径 | 按**提交自身 author 偏移**归日（`git log --date=short`）。21 个非 merge 提交里 17 个记 `+0800`、4 个记 `-0800`（`8f4aa34` `fff4617` `9f23b3c` `f90c960`）；改按本机 `+0800` 归日时这 4 个落到 11-05 22:24 → 11-06 00:27，于是「首修 → 终修跨度」一行会从 3 天变为 **4 天**（结论会翻）；而「11-04 单日 11 个提交」不变（该 11 个全为 `+0800`）。PR `mergedAt` 一律 UTC | `git log --date=raw` / `--date=iso-local` 对跑 |
+| 日期归日口径 | 按**提交自身 author 偏移**归日（`git log --date=short`）。全集合 25 笔里 4 笔记 `-0800`（`8f4aa34` `fff4617` `9f23b3c` `f90c960`）；改按本机 `+0800` 归日时这 4 个落到 11-05 22:24 → 11-06 00:27，于是「首修 → 终修跨度」一行会从 3 天变为 **4 天**（结论会翻）；而「11-04 单日 11 个提交」不变（该 11 个全为 `+0800`）。PR `mergedAt` 一律 UTC。另注意 `--date=short` **不吃 TZ 环境变量**（实测 `TZ=UTC` 下仍按提交自身偏移渲染），归 UTC 必须取 epoch | `git log --date=raw` / `git show -s --pretty=%at` |
 | 字节计数口径 | 全文件字节数均按 **Go 字面量转义解码后**计（`\n` 记 1 字节），非源码行字符数 | 解析 + `unicode_escape` |
 | #595 单日 PR 密度 | **7 个 PR / 87 分 58 秒**（UTC 04:18:34 → 05:46:32） | `gh pr view --json mergedAt` |
 | #630 单日提交密度 | **11 个提交 / 时间戳差 11 小时 04 分**（11-04 04:15 → 15:19，均 `+0800`） | `git log --grep="#630" --date=raw` |
@@ -326,7 +330,7 @@ Notion Code Bridge 是一层多协议 LLM 反代：客户端（Codex CLI / Codex
 | 出站脱敏词表规模 | **334 条 marker**（180 含 CJK / 154 ASCII） | 解析 `m365.go:1144` 切片 |
 | 正则与替换表规模 | **26 个 `word*Re\|Pattern` + 29 处 `MustCompile`**；`wordIdentityReplacer` 32 对、`wordDispatchLabelReplacer` 18 对、品牌替换 5 对 | 解析 `m365.go` |
 | 提示词红线门禁 | **24 条 `wordBannedPromptPhrases`** | 解析 `word_prompt_test.go:138` |
-| 反向禁令膨胀度 | `wordOmniToolRecoveryNote` **3299 字节（解码）/ 21 处 `do not` / 4 处 `never`** | 取 `word.go:1446` 字面量做 Go 转义解码后按 UTF-8 字节计 |
+| 反向禁令膨胀度 | `wordOmniToolRecoveryNote` **组合值 3092 字节 / 21 处 `do not` / 4 处 `never`** | `go run` 取 `word.go:1446` 与 `:1440` 字面量经 `strconv.Unquote` 解码后 `len()` 得 2517 与 575（该行源码 2498 字符 / 2636 字节） |
 | 本簇回归用例数 | **41 个顶层测试**（`TestIssue595*` 1 + `TestIssue630*` 29 + `TestWordToolRecovery*` 11） | `grep -c "^func Test..."` 分文件 |
 | 测试耗时与退出码 | `1.772s`，**`exit 0`**，41 PASS / 0 FAIL | `go test ./internal/proxy -run "TestIssue595\|TestIssue630\|TestWordToolRecovery" -count=1 -v` |
 | 现场泄漏原话与 `prompt_bytes` 三连数 | 3 条原话 + `135203 / 9464 / 9190` | `gh issue view 595 --json body`（Issue 正文 §1 §2，非本会话复现） |
@@ -337,6 +341,9 @@ Notion Code Bridge 是一层多协议 LLM 反代：客户端（Codex CLI / Codex
 ---
 
 ## 9. 出题落点建议
+
+> 进度的：本簇已落地的只有 **ai-infra 线的 q09 / q10** 两题（见 `questions/ai-infra/`）；
+> 下面“后端线”与“ai-agent 线”只是可迁移建议，M2 尚未出题。
 
 - **ai-agent 线**：第 1 节三行现场 + 第 3 节 ②（反向禁令自伤）。
   追问两层：「你怎么区分『清洗』和『伪造成功』」「为什么历史也要洗，只洗本轮不行吗」。
