@@ -38,6 +38,19 @@
 
 ---
 
+## 取舍结论（对应题干方案表）
+
+| 方案 | 结论 | 依据 |
+| :--- | :--- | :--- |
+| A 取消即视为未送达，直接改发 | 不选 | 迟到落地会产生两份回复，只有「持续无证据」成立时才能用 |
+| B 一律先要求原样重试 | 不选 | 用户已经改字，原样重试永不发生，会话死锁 |
+| C 转录证据 + 时间窗分流 | 选 | 三态各自闭环，重放不增轮次。落点 `agent_edit.go:170,240,270` 与 `agent_thread.go:1855-1861` |
+| D 丢绑定新建线程 | 不选 | 违反「一个会话 = 一个线程」不变量，丢历史引用能力 |
+
+时间窗的真身是 `agentUnconfirmedGrace = 3 * time.Second`（`agent_recovery.go:87`，`[C]`），宽限窗内回 `correction_pending`，窗外才改发新内容。
+
+---
+
 ## 三档判定
 
 ### 初级（答到这些算及格）
@@ -114,7 +127,7 @@ go test -race ./internal/proxy -run "TestAgentInterrupted|TestAgentEdit|TestAgen
 go test ./internal/proxy -list "TestAgentInterrupted|TestAgentEdit|TestAgentThread|TestAgentSeq|TestAgentCloudInterrupted|TestAgentTitle" | grep -c "^Test"
 ```
 
-实测输出：`ok notion-manager/internal/proxy 4.852s`、`ok ... 4.354s`（`-race`），匹配 57 个测试，均 exit 0。
+实测输出：`ok notion-manager/internal/proxy 4.852s`、`ok ... 4.354s`（`-race`），匹配 57 个测试，均 exit 0。7 条具名用例单跑 `-v` → 7 PASS / 0 FAIL，`ok ... 1.474s`。
 
 关键断言（`[C]` 读文件确认存在）：
 
@@ -125,6 +138,22 @@ go test ./internal/proxy -list "TestAgentInterrupted|TestAgentEdit|TestAgentThre
 - `TestAgentSubmittedTurnLostThenMergedNewPromptConverges`（`agent_recovery_test.go:1314`）→ 合并新提问收敛到同一线程
 
 埋点层：`[agent-turn-trace]` 的 `total_ms / submit_ms / poll_ms / polls / retries / err` 四元组可在不复现的情况下区分「死等」与「上游慢」（`[E]` 样本 `polls=17`，Issue #264）。
+
+---
+
+## 扣分点
+
+- 只在报错点叠一层超时或重试，不去查「`submitting` 只有一个含义」这个隐含前提
+
+- 把「转录 `idle` 且无新实体」直接等价于「上游一定没收到」，忽略迟到落地
+
+- 说不清重放为何不能把轮次计数与 correction 次数记多
+
+- 把宽限期当成可移植常数，不给出它的失效条件与观测手段
+
+- 用「加日志观察」代替可机检断言，答不出测试名或埋点字段
+
+- 主张「一律要求客户端重试」或「一律立即重发」单一策略，不区分三态
 
 ---
 
