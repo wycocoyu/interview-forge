@@ -26,7 +26,7 @@
 | D 账本迁独立 DB 靠事务 | 拒 | 丢数来自写序而不是缺少事务原语，换存储仍会重现「先判过期再刷新再写盘」。代价是部署依赖与迁移 |
 | E 全局互斥串行化写盘 | 拒 | 把丢数换成吞吐塌陷（阻塞周期全量刷新）。正解是完成时统一收口 + 增量叠加 |
 
-结构可复用性的实证：Zed 上游完全不暴露余额（只给 `plan` 与 `ended_at`，用满才 402），直接把同一套账本原语接上，按 $10.00/月纯扣减（`git show adb8e3d`，`read` `scripts/sync-kiro-quota.py:922`）。代价是准入判定仍要逐 provider 加分支，`internal/proxy/account.go` 里 `IsKiro` / `IsZed` 各 13 处（`test` `grep -c`）。
+结构可复用性的实证：Zed 上游完全不暴露余额（只给 `plan` 与 `ended_at`，用满才 402），直接把同一套账本原语接上，按 $10.00/月纯扣减（`git show adb8e3d`，`read` `scripts/sync-kiro-quota.py:922`）。代价是准入判定仍要逐 provider 加分支：`internal/proxy/account.go` 里 `acc.IsKiro()` 与 `acc.IsZed()` 各 7 行（合计 14 次出现），`internal/proxy/*.go` 内两符号非测试 24 行、含测试 29 行（`test` `grep -n` 行计数于 HEAD）。
 
 ## 三档判定
 
@@ -48,7 +48,7 @@
 
 - 指出校准是带内的，带外必须显式退化并暴露来源标记，而不是继续显示四位小数（`read` `kiro_quota.go:521` 判定，`usage_joint.go:52` 已有 `estimated` / `partial_estimated` / `upstream_reported` / `not_submitted` 来源枚举可复用）
 
-- 指出同一字段在两条聚合路径口径不一致：`cache_write_tokens` 在脚本侧计入 `total_tokens`（`read` `sync-kiro-quota.py:318`、`:437`），Go 投影未计（`read` `kiro_quota.go:345`、`:381`、`:481`），而计价又把它折进 input（`:805` 脚本侧）。差异比例未实测，只能标 [E]
+- 指出同一字段在两条聚合路径口径不一致：`cache_write_tokens` 在脚本侧计入 `total_tokens`（`read` `sync-kiro-quota.py:318`、`:437`），Go 投影未计（`read` `kiro_quota.go:345`、`:381`、`:481`），而计价换算在脚本侧 `sync-kiro-quota.py:805` 又把它加进 `inp`（`read`；`kiro_quota.go` 全文仅 659 行，该页不存在 `:805`）。差异比例未实测，只能标 [E]
 
 - 用类型约束防「null 当 0」：额度字段一律指针，`nil` 表示未测得而不是零消耗（`read` `KiroQuotaInfo` `kiro_quota.go:28` 起、`creditRemaining` 返回 `(v, ok)` `credit_status.go:940`）
 

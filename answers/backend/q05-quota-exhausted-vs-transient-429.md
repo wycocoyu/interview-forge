@@ -10,7 +10,7 @@
 
 1. **错误值合一**。`ErrQuotaExhausted`（`read` `internal/proxy/notion.go:28`）同时承载上游 HTTP 429、402、401 与流内 `error_code: rate_limit`（`read` `perplexity.go:3022`、`:3728`）。故障转移分支只看这一个哨兵值就调 `MarkInferenceUnavailable`（`read` `account.go:1155`），于是「等 20 秒」与「等 7 天」共用一条处置路径。
 
-2. **恢复源错配**。锁号后的复权只认 API 查证（`read` `account.go:990-994` 注释写明 recovery via API re-check only），而查额只在周期全量刷新里发生，所以误锁时长实测约 26 分钟，与刷新周期同量级、与上游真实冷却期无关（`gh` Issue #418 时间线）[E]。
+2. **恢复源错配**。锁号后的复权只认 API 查证（`read` `account.go:991` 注释 Recovery only happens when RefreshAll confirms isEligible=true via API；同一约束在 `:998` 的 `[quota]` 日志尾串里写作 recovery via API re-check only，那是日志串不是注释），而这类全量查额只在周期刷新里跑，所以误锁时长实测约 26 分钟，与刷新周期同量级、与上游真实冷却期无关（`gh` Issue #418 时间线）[E]。
 
 3. **反向故障是乐观恢复**。`syncTokenChangesFromDir` 见到磁盘新 token 就清 `QuotaExhaustedAt` / `PermanentlyExhausted`，随后的查额又在 10 并发下 4/5 超时（`1 ok, 4 errors`），确证耗尽的号被放行（`gh` Issue #552 日志 + `git show ee6c249`）。
 
