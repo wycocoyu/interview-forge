@@ -18,7 +18,7 @@
 - 上游只接收**一个序列化后的单字符串**作为完整会话（system + messages + tools 全塞进一个 JSON 串）
 - 网关额外要求模型只回 `{"text":"..."} / {"tool_calls":[...]}` 单层 JSON 信封
 
-负载特征：单轮 `prompt_bytes` 实测到 `135203`（约 132 KB）[E]，多轮走增量续接（`continuation_hit=true`）[E]。
+负载特征：单轮 `prompt_bytes` 实测到 `135203`（约 132 KB）[E]，多轮走增量续接（现场日志字段见答案）[E]。
 
 ## 现象
 
