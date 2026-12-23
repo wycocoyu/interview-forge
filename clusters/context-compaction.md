@@ -27,7 +27,7 @@
 >
 > - 因此时长与间隔类结论（13m01s、3h11m09s）不受时区影响：同一对提交取同一 epoch 差
 >
-> - 受影响的只有「归日」：`fea673e` author date 记 2026-10-13（-0700），按 UTC 是 2026-10-14T06:23:04Z；UTC 归日后的首个相关提交实为 `c17ebf1` 2026-10-13T08:15:25Z，结论不反转（跨度行已补 UTC 口径）
+> - 受影响的只有「归日」：集合内实测有 **5 笔** 在两种归日下不一致 —— `fcde4d4` / `690087a` / `ce7bfa0` / `e6f7f71`（author 记 2026-10-13 -0700 → UTC 10-14）与 `e09c71a`（author 10-14 -0400 → UTC 10-15）[B] `git log --date=raw` 逐笔换算；首尾锚点 `c17ebf1`、`fea673e`、`f42f75b` 均不跨日，所以 20 天跨度结论在两种口径下都成立
 
 > [!IMPORTANT]
 > #595 主线属 `identity-scrubbing` 簇。本簇只取它的一条旁证：该批 `m365.go` 提交里与压缩相关的只有 `wordHistoryShrinkable` 的调用点（`m365.go:229` [C]），身份清洗与预算分类是两条独立根因，不并成一条时间线。
@@ -256,7 +256,7 @@ Bridge 是有状态中转：客户端每轮提交完整历史，Bridge 决定续
 | L1 单元 | `word_history_recovery_test.go:71 TestWordCompactableHistoryOverflowReturnsPromptTooLong`、`:102 TestWordFixedPartOverflowIsExplicitNonCompactableRejection`、`:138 TestM365OversizeHistoryRejectionUnchanged`、`:149 TestWordPreSubmitRejectionsLogFixedClassWithoutSecrets` | 两类超限文案分离、M365 不受影响、埋点不含正文与令牌 |
 | L2 状态机 | `agent_lifecycle_compat_test.go`（9 个 Test，含 `:98 TestAgentMicrocompactRequiresCurrentProof`、`:231 ...UnconfirmedFollowUpRecovery`、`:300 ...AcceptedToolTurnIsNotResubmitted`、`:333 ...AfterCorrectionWithoutReplay`、`:386 ...HistoryUpdatePreservesSystemIndicesAndRollback`） | 无当前证明即拒；恢复不重投不重放；回滚保索引 |
 | L2 状态机 | `agent_context_microcompact_test.go`（8 个 Test，含 `:115 TestContextManagementMicrocompactRejectsToolCallForgery`、`:388 ...LegacyBlockProofUpgrade`） | 伪装成清空的调用改写被拒；旧记录只能升格不能放宽 |
-| L3 预算/错误码 | `agent_size_test.go`（`e09c71a` +50 行、`72cf023` +88 行 [B]）、`tools_schema_test.go`（5 个 Test [C]） | 100 个工具压缩后仍 158,301 B 契约一致；170,195 B 契约块明确 `too_large`（数字为 [E-doc] `docs/notion-agent-limits.md:47`，本人未复测） |
+| L3 预算/错误码 | `agent_size_test.go`（`e09c71a` +50 行；`72cf023` +84 / −4 —— 上一稿写 +88，取的是 `--stat` 一并计入删除行的变更总数）、`tools_schema_test.go`（5 个 Test [C]） | 100 个工具压缩后仍 158,301 B 契约一致；170,195 B 契约块明确 `too_large`（数字为 [E-doc] `docs/notion-agent-limits.md:47`，本人未复测） |
 | L4 启动器 | `test_claude_notion.py:533-550`；`scripts/test_codex_perplexity.py:16 test_local_catalog_preserves_supported_bridge_models`、`:30 test_cc_switch_catalog_metadata` [C] | 1000000 / 700000 / 200000 / 25000 四组窗口优先级；目录 `context_window=1000000`、`auto_compact_token_limit=900000`、`effective=95`（后三者由 `eedddab` diff 写入 [B]） |
 | L5 文档门禁 | `docs/notion-agent-limits.md:26-47` 对照表、`docs/pitfalls/01-context-compaction.md` 5 条 [C] | 把「预算 ≠ 窗口 ≠ HTTP body」写死，防下次又调 32 MB |
 | L6 埋点 | `internal/proxy/word.go:1063` `[bridge:diag] request=%s route=word code=%s status=%d stage=pre_submit` [C] | 提交前拒绝可计数；固定 8 个 code，不含正文/工具/图片/账号/令牌（文案见 `docs/word-proxy.md:100` [E-doc]） |
@@ -346,16 +346,16 @@ PR 归属列先用 [A] `git log --ancestry-path --merges --grep="Merge pull requ
 | 簇相关提交（非 merge，按提交信息六词） | **41** | [A] `git log --no-merges -i --grep=compact --grep=compaction --grep=microcompact --grep="context window" --grep="auto-compact" --grep="1M context" --pretty=%H \| wc -l` |
 | 仅按 compact/compaction/microcompact 三词 | 36 | [A] 同上去掉后三个 `--grep` |
 | 含 merge 的 compact 提交 | 52 | [A] `git log --grep=compact -i --pretty=%h \| wc -l` |
-| 触及文件 | **103**（66 `.go`、其中 32 `_test.go`；17 `.md`；9 `.py`；4 `.txt`；2 `.json`；1 `.yaml`） | [A][B] `git show --pretty=format: --name-only $(上述 41 个 SHA) \| grep -v ^$ \| sort -u`，再按扩展名计数 |
+| 触及文件 | **103**（66 `.go`、其中 32 `_test.go`；17 `.md`；9 `.py`；4 `.txt`；2 `.json`；各 1 的 `.yaml` / `.mod` / `.sum` / `.html` / `.gitignore`；分项 66+17+9+4+2+5 = 103） | [A][B] `git show --pretty=format: --name-only $(上述 41 个 SHA) \| grep -v ^$ \| sort -u`，再按扩展名计数 |
 | 文件目录分布 | `internal/proxy` 66、`docs` 12、`scripts` 5、`internal/proxy/testdata` 4、`docs/site` 4、根目录 py 测试 3、其余 9 | [A] 同上，`sed 's\|/\[^/\]\*$\|\|' \| uniq -c` |
 | 首修 → 终修跨度 | **20 天**（2026-10-13 → 2026-11-02） | [A] 上述列表首尾日期；差值由 `python3 -c datetime` 计算 |
 | 同跨度（按 UTC 归日） | 仍 20 天：`c17ebf1` 2026-10-13T08:15:25Z → `f42f75b` 2026-11-02T01:49:40Z，精确 19d17h34m | [B] `git log --date=raw` + epoch 换算 UTC |
-| 跨度的口径敏感点 | 剔掉 release 提交 `c17ebf1`、改以首版 `fea673e` 作首锚时，UTC 归日为 10-14 → 11-02 = 19 天 | [B] `fea673e` author offset 为 -0700 |
+| 跨度的口径敏感点 | 剔掉 release 提交 `c17ebf1`、改以首版 `fea673e` 作首锚：实测 `fea673e` = 2026-10-13 12:23:04 -0700 = 2026-10-13T19:23:04Z，**不跨日**，UTC 归日仍 10-13 → 11-02 = **20 天**（上一稿写 19 天，按 #31 核证已纠正）；集合内真正跨日的 5 笔见文首 NOTE，均不影响首尾锚点 | [B] `fea673e` author offset 为 -0700 |
 | 触及 `agent_compaction.go` | 21 个提交 | [A] `git log --no-merges --oneline -- internal/proxy/agent_compaction.go \| wc -l` |
 | 触及 `agent_size.go` | 28 个提交 | [A] 同上换文件 |
 | 触及 `anthropic_context*.go` + `agent_context_edit.go` | 8 个提交 | [A] 同上 |
 | `claude-notion.py` 窗口相关改动 | 5 个提交 | [A] `git log --oneline -S "AUTO_COMPACT" -- claude-notion.py \| wc -l` |
-| 返工密集峰值 | 2026-10-17 当日集合内 **7 笔**，14:02:22 → 18:01:15，跨 **3h58m53s**（均 -0400 原偏移；UTC 为 18:02:22Z → 22:01:15Z，同日成立）。证据链主线取其中 5 笔：`44af224` 14:50 → `7730081` 14:57 → `a027967` 15:03 → `b56ecbe` 16:35 → `208872c` 18:01，跨 **3h11m09s**，同经 PR #217（merge `d46cf07`） | [B] `git show -s --date=raw` + epoch 换算 |
+| 返工密集峰值 | 2026-10-17 当日集合内 **10 笔**（`0c9ff91` 14:02:22、`4643a52` 14:09:23、`e28bb2e` 14:26:36、`44af224` 14:50:06、`67fddb0` 14:53:24、`7730081` 14:57:10、`a027967` 15:03:59、`3853001` 15:22:25（docs-only）、`0afc514` 16:09:41、`208872c` 18:01:15），首末跨 **3h58m53s**；均 -0400 原偏移，UTC 18:02:22Z → 22:01:15Z 同日成立。证据链主线取其中 5 笔：`44af224` 14:50 → `7730081` 14:57 → `a027967` 15:03 → `b56ecbe` 16:35 → `208872c` 18:01，跨 **3h11m09s**（`b56ecbe` 不命中六词 `--grep`，属同批 PR #217），同经 PR #217（merge `d46cf07`） | [B] `git show -s --date=raw` + epoch 换算 |
 | 最短返工间隔 | **13m01s**（`cbed9f8` 19:34:01 → `3530970` 19:47:02，同 PR #368） | [B] `git show -s --date=raw`（epoch 差 781s；两笔同为 +0800，换算到任何时区差不变） |
 | 锚点 Issue 存续时长 | #365 共 8 天；#404 共 1 天；#595 共 16 分钟 | [E-gh] `gh issue view --json createdAt,closedAt`（gh 返回为 UTC，与作者时区无关） |
 | 核心测试文件行数 | 2,945 行 / 6 文件 | [C] `wc -l` 六个测试文件 |
