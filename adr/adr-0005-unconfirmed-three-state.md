@@ -39,7 +39,7 @@
 
 - `agent_edit_resume_test.go` 14 个用例，含 `:602`（中断改字后 resume 的合成消息）、`:890`（grace 后恢复）、`:222`（回执丢失后重启不重复投递）、`:763`（旧格式空 edit_prefix_hash 兼容）。
 - `TestAgentReplayCompletedTurnDoesNotGrowTurns` 钉死重放不增计数。
-- 当轮实跑：非 race `ok 4.852s`、`-race ok 4.454s`（另一次 4.354s）、过滤器匹配 57 个测试、7 个具名回归逐条 PASS 整批 `ok 1.474s`，均 exit 0。
+- 当轮实跑：非 race `ok 4.852s`、`-race ok 4.354s`、`-list` 匹配 57 个测试、7 个具名回归逐条 PASS 整批 `ok 1.474s`（最短 0.00 s，最长 0.26 s），均 exit 0。
 
 ## 失效边界
 
