@@ -16,6 +16,19 @@
 | [`subagent-boundary`](subagent-boundary.md) · 196 行 | 子 Agent 与云端工具跨轮泄漏，封禁要落在哪一层 | #71 #216 #289 #352 #403 | 权限边界、最小暴露面 |
 | [`identity-scrubbing`](identity-scrubbing.md) · 360 行 | 合成身份与内部提示词混进出站历史，脱敏边界与还原顺序 | #595 #599 #602 #605 #630 #631 | 数据出境清洗、日志脱敏 |
 
+## 每簇对应题号（M2 样张 + M3 扩量，共 42 题）
+
+| 簇 | 题号 | 域 |
+| :--- | :--- | :--- |
+| gateway-502-retry | q01 q02 q13 q14 q15 q16 q17 | backend |
+| session-resume-race | q03 q04 q23 q24 q25 + q26 q27 | backend + ai-agent |
+| quota-ledger | q05 q06 q28 q29 q30 q31 + q32 | backend + ai-infra |
+| context-compaction | q07 q08 q18 q19 q20 q21 q22 | ai-infra |
+| identity-scrubbing | q09 q10 q38 q39 q40 q41 q42 | ai-infra |
+| subagent-boundary | q11 q12 q33 q34 q35 q36 q37 | ai-agent |
+
+答案里的数字口径统一采用就地 [A]-[F] 标注，独立的「数字来源对账表」不作硬性要求（q17 与 q33-q37 已自行补表，算加分）。
+
 ## 归簇方法学三个坑（本轮实测得出，后续核证必看）
 
 1. **行号口径**：一律以素材仓 HEAD `678e919` 工作树为准；引用提交态行号要写成「提交态 <sha> 为 :N」，否则同一符号会出现两套行号（实例：`m365.go` 的 wordIdentityReplacer 在 HEAD 是 :1038，在 dae0679 是 :818）。
@@ -28,7 +41,7 @@
 
 只看「## 参考方案」之前的段落。下列三类算硬泄：修复提交短 SHA、`文件:行` 代码锚点、终版函数/常量名。「## 防线」之后出现测试文件与用例名属模板要求，不计泄；现场日志字段与可观测常量（`prompt_bytes`、170000/120000 预算、`end_turn`、`continuation_hit`）属题干事据，保留。
 
-按此口径对 12 道题干跑一次正则复扇（脚本逐文件定位「## 参考方案」行号再扫之前的段落）：硬泄 0 件。
+按此口径对全库 42 道题干跑一次正则复扫（脚本逐文件定位「## 参考方案」行号再扫之前的段落）：硬泄 0 件，七段模板 42/42 齐，答案三档判定与扣分点 42/42 齐，非回环 IP / 邮箱 / token 扫描 0 命中。
 
 ## 归簇规则
 
