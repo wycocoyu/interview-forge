@@ -1,39 +1,28 @@
-# ADR 索引（从同一批真实故障里二次提炼）
+# 决策记录（ADR）
 
-与题库的区别：`questions/` 是「给候选人猜」，`adr/` 是「我自己该怎么定」。每篇 ADR 只记一个架构决策，带当年的真实落点、被否决方案与代价、防线到底钉在哪一层、以及这套做法换个系统还剩多少成立。
+这里是题库的另一半用法。`questions/` 是「考你」，这里是「我到底该怎么定」。
 
-取证基准：素材仓 `notion-code-bridge` HEAD `678e919`，该仓已于 2026-12-24 从本机删除，代码归档在 `github.com/cocoyu-workspace/notion-code-bridge`。本目录所有数字与锚点引自 `clusters/` 六份已核证笔记，未新增未核行号。
+每篇都按同一套七个部分写：当时什么情况、决定了什么、写在哪个文件哪一行、拒绝了哪些做法以及为什么、靠什么自动检查兜住、这套做法什么时候会失效、换个系统还能剩下哪一句。
 
-## 目录
+所有数字和代码位置都引自 `clusters/` 里那六份已经核证过的故障笔记。生词翻 [术语表](../GLOSSARY.md)。
 
-| 编号 | 决策 | 来源簇 | 关联题 |
+## 十一篇分别讲什么
+
+| 编号 | 一句话 | 来源故障 | 相关题 |
 | :--- | :--- | :--- | :--- |
-| [ADR-0001](adr-0001-observe-before-tuning.md) | 5xx 埋点先于退避调参，四层同动而仓内只落客户端一层 | gateway-502-retry | q01 q14 q17 |
-| [ADR-0002](adr-0002-committed-is-poisoned.md) | 提交即污染，重放资格从上游是否写脏推导 | gateway-502-retry | q02 q27 |
-| [ADR-0003](adr-0003-two-overflow-classes.md) | 超限分两类：可丢弃历史 vs 固定开销，别给后者「压缩即可」的信号 | context-compaction | q07 q18 q20 |
-| [ADR-0004](adr-0004-state-proof-atomic-write.md) | 状态与其证明同一写入口原子更新，恢复路径复用同一受限证明 | context-compaction | q08 q39 |
-| [ADR-0005](adr-0005-unconfirmed-three-state.md) | 未确认发送拆三态 + 有界宽限 + 确定性幂等键 | session-resume-race | q03 q23 q25 |
-| [ADR-0006](adr-0006-anchor-not-text.md) | 续接判据锚点化，客户端可控输入一律不可信 | session-resume-race | q04 q26 |
-| [ADR-0007](adr-0007-quota-three-states.md) | 瞬时限流 / 窗口耗尽 / 永久耗尽三态分离，出站分码 | quota-ledger | q05 q31 q32 |
-| [ADR-0008](adr-0008-deduction-ledger.md) | 无权威余额接口时改逐笔扣减账本，异步三路并发写统一收口落盘 | quota-ledger | q06 q28 q30 |
-| [ADR-0009](adr-0009-three-layer-tool-block.md) | 云端工具封禁落三层，危险名单永不豁免 | subagent-boundary | q11 q12 q35 |
-| [ADR-0010](adr-0010-ordered-scrub-pipeline.md) | 出站脱敏做成有序四段流水线，形状门禁先于清洗 | identity-scrubbing | q09 q10 q38 q41 |
-| [ADR-0011](adr-0011-defense-tier-ordering.md) | 防线强度排序与断言自身腐坏的防治 | 横切六簇 | q13 q19 q36 |
+| [0001](adr-0001-observe-before-tuning.md) | 先让自己看得见错误，再谈重试几次 | 网关 502 穿透 | q01 q14 q17 |
+| [0002](adr-0002-committed-is-poisoned.md) | 内容已经送到上游，就不能再原样发一遍 | 网关 502 穿透 | q02 q27 |
+| [0003](adr-0003-two-overflow-classes.md) | 请求太大要分两种，压了没用的那种别给假希望 | 上下文压缩 | q07 q18 q20 |
+| [0004](adr-0004-state-proof-atomic-write.md) | 状态和它的校验值必须一次写完，不能分两段 | 上下文压缩 | q08 q39 |
+| [0005](adr-0005-unconfirmed-three-state.md) | 不知道送出去没有时，拆三态、给短窗口、重试标记自己算 | 会话恢复竞态 | q03 q23 q25 |
+| [0006](adr-0006-anchor-not-text.md) | 判断是不是同一场对话，靠自己算的指纹，不信客户端给的文字 | 会话恢复竞态 | q04 q26 |
+| [0007](adr-0007-quota-three-states.md) | 临时被限流和本周期没钱是两回事，要分开 | 额度与账本 | q05 q31 q32 |
+| [0008](adr-0008-deduction-ledger.md) | 上游不给余额就自己逐笔记账，然后防住三路并发写丢数 | 额度与账本 | q06 q28 q30 |
+| [0009](adr-0009-three-layer-tool-block.md) | 禁云端工具要三层都拦，危险名单不能因为自愈就放行 | 子 Agent 边界 | q11 q12 q35 |
+| [0010](adr-0010-ordered-scrub-pipeline.md) | 内容脱敏是一条有顺序的流水线，顺序错了会把失败擦成成功 | 身份脱敏 | q09 q10 q38 q41 |
+| [0011](adr-0011-defense-tier-ordering.md) | 写进文档的约定会烂掉，只有能自动检查的断言算防线 | 横切六簇 | q13 q19 q36 |
 
-## 怎么写一篇
+## 和题库怎么配合
 
-固定七段，缺一段就不算决策记录：
-
-1. 背景与约束（系统在链路里的位置、当时已知的硬事实）
-2. 决策（一句话可反驳的表述）
-3. 落点（文件、函数、提交与 PR，能回读）
-4. 被否决的替代方案与代价（写清为什么不够，这是面试追问层）
-5. 防线（确定性断言落在哪层，附当轮实跑过的用例名）
-6. 失效边界（这套做法在什么条件下会塌）
-7. 可迁移模式（换个系统还剩哪一句成立，等价物是什么）
-
-## 用法
-
-- 学习顺序：先读 `clusters/` 的时间线表看全貌，再读对应 ADR 看当时的取舍。
-- 出题顺序：ADR 的第 4 段与第 6 段就是追问答案的原料。
-- 新增决策时同步在表格登记来源簇与关联题号，别让 ADR 与题库脱钩。
+- 刷完一条 `clusters/`，来读对应的这篇，知道自己漏的是判断还是知识。
+- 自己出新题时，第四段（拒绝了什么）和第六段（什么时候失效）就是追问层的原料。
